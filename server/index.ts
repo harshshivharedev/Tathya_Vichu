@@ -79,7 +79,7 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ ok: false, error: 'Not found' });
 });
 
-const clientDistPath = path.resolve(__dirname, '../../dist/client');
+const clientDistPath = path.resolve(process.cwd(), 'dist/client');
 app.use(express.static(clientDistPath, { index: false }));
 
 app.use((req, res, next) => {
