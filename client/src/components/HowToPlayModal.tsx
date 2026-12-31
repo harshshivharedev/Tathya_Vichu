@@ -12,7 +12,7 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
             <strong>Survivors:</strong> Follow the golden <em>arrow</em> to pick up <strong>Keys</strong> (hold <code>Space</code>), then seal the center <strong>Box</strong>.
           </li>
           <li>
-            <strong>Flashlight:</strong> Use your torch to spot <strong>Tathya Vichu</strong> in the dark. Flashing a fake doll wastes 20% battery.
+            <strong>Torch Stun:</strong> Shine your beam directly on <strong>Tathya Vichu</strong> to stun it briefly. Flashing a fake doll wastes 20% battery.
           </li>
           <li>
             <strong>Tathya Vichu:</strong> Hold <code>Space / SWAP</code> near a Survivor to swap souls. Stand still for 1s to enter <strong>Doll Mode</strong>!

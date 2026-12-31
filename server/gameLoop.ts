@@ -517,6 +517,7 @@ export class RoomGameLoop {
   }
 
   private updateTorchHits(): void {
+    const tatya = this.getTatya();
     const maxDist = GAME_CONFIG.TORCH_RANGE + GAME_CONFIG.TORCH_FORGIVENESS_PX;
     const halfConeRad =
       ((GAME_CONFIG.TORCH_ANGLE_DEG / 2 + GAME_CONFIG.TORCH_FORGIVENESS_DEG) * Math.PI) / 180;
@@ -524,7 +525,32 @@ export class RoomGameLoop {
     for (const s of this.players.values()) {
       if (s.role !== 'survivor' || !s.torchOn || !s.connected) continue;
 
-      // Torch Stun removed: flashlight is now pure vision + fake doll mind-game
+      // Check Tatya stun (balanced duration + generous post-stun immunity)
+      if (tatya && tatya.stunTimer <= 0 && tatya.stunImmunityTimer <= 0) {
+        const dist = Math.hypot(tatya.x - s.x, tatya.y - s.y);
+        if (dist <= maxDist) {
+          const angleToTarget = Math.atan2(tatya.y - s.y, tatya.x - s.x);
+          if (angleDiff(s.aimAngle, angleToTarget) <= halfConeRad) {
+            if (hasLineOfSight(s, tatya, WALL_SEGMENTS)) {
+              const stunDur =
+                this.escalationPhase === 3
+                  ? GAME_CONFIG.STUN_DURATION_PHASE3_SEC
+                  : GAME_CONFIG.STUN_DURATION_SEC;
+              tatya.stunTimer = stunDur;
+              tatya.stunImmunityTimer = stunDur + GAME_CONFIG.STUN_IMMUNITY_SEC;
+              tatya.isDollMode = false;
+              tatya.idleTimer = 0;
+
+              // Interrupt active chant
+              this.chantTargetId = null;
+
+              s.stunsLanded += 1;
+              s.score += 100;
+              this.onEvent({ type: 'stun', byId: s.id, targetId: tatya.id });
+            }
+          }
+        }
+      }
 
       // Check Dummy Dolls (battery waste mind-game)
       for (const doll of this.dummyDolls) {

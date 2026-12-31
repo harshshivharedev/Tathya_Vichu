@@ -36,9 +36,9 @@ export const GAME_CONFIG = {
   DUMMY_FLASH_PENALTY: 0.2, // 20% battery waste on hitting a dummy doll
 
   // Stun & Anti-chain-stun
-  STUN_DURATION_SEC: 1.8,
-  STUN_DURATION_PHASE3_SEC: 1.2,
-  STUN_IMMUNITY_SEC: 3.5,
+  STUN_DURATION_SEC: 1.4,
+  STUN_DURATION_PHASE3_SEC: 1.0,
+  STUN_IMMUNITY_SEC: 4.5,
 
   // Doll Mode
   DOLL_MODE_IDLE_SEC: 1.0,
