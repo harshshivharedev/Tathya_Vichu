@@ -1,4 +1,4 @@
-import { useRef, useState, type TouchEvent } from 'react';
+import { useRef, useState, type PointerEvent, type SyntheticEvent } from 'react';
 
 interface MobileControlsProps {
   isTatya: boolean;
@@ -7,7 +7,13 @@ interface MobileControlsProps {
   onActionChange: (held: boolean) => void;
 }
 
-const MAX_RADIUS = 34;
+const MAX_RADIUS = 36;
+const MOVE_DEADZONE = 5;
+const AIM_DEADZONE = 6;
+
+function preventBrowserUi(e: SyntheticEvent): void {
+  e.preventDefault();
+}
 
 export function MobileControls({
   isTatya,
@@ -15,22 +21,15 @@ export function MobileControls({
   onAim,
   onActionChange,
 }: MobileControlsProps) {
+  const movePointerIdRef = useRef<number | null>(null);
   const moveOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const aimPointerIdRef = useRef<number | null>(null);
   const aimOriginRef = useRef<{ x: number; y: number } | null>(null);
+  const actionPointerIdRef = useRef<number | null>(null);
+
   const [moveThumb, setMoveThumb] = useState({ x: 0, y: 0 });
   const [aimThumb, setAimThumb] = useState({ x: 0, y: 0 });
-
-  const handleMoveStart = (e: TouchEvent<HTMLDivElement>) => {
-    const t = e.changedTouches[0];
-    const rect = e.currentTarget.getBoundingClientRect();
-    moveOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    updateMove(t.clientX, t.clientY);
-  };
-
-  const handleMoveTouch = (e: TouchEvent<HTMLDivElement>) => {
-    const t = e.changedTouches[0];
-    updateMove(t.clientX, t.clientY);
-  };
+  const [actionHeld, setActionHeld] = useState(false);
 
   const updateMove = (cx: number, cy: number) => {
     const origin = moveOriginRef.current;
@@ -38,30 +37,43 @@ export function MobileControls({
     let dx = cx - origin.x;
     let dy = cy - origin.y;
     const dist = Math.hypot(dx, dy);
+
     if (dist > MAX_RADIUS) {
       dx = (dx / dist) * MAX_RADIUS;
       dy = (dy / dist) * MAX_RADIUS;
     }
+
     setMoveThumb({ x: dx, y: dy });
+
+    if (dist < MOVE_DEADZONE) {
+      onMove(0, 0);
+      return;
+    }
     onMove(dx / MAX_RADIUS, dy / MAX_RADIUS);
   };
 
-  const handleMoveEnd = () => {
+  const handleMoveDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (movePointerIdRef.current !== null) return;
+    e.preventDefault();
+    movePointerIdRef.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    moveOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    updateMove(e.clientX, e.clientY);
+  };
+
+  const handleMoveMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerId !== movePointerIdRef.current) return;
+    e.preventDefault();
+    updateMove(e.clientX, e.clientY);
+  };
+
+  const handleMoveUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerId !== movePointerIdRef.current) return;
+    movePointerIdRef.current = null;
     moveOriginRef.current = null;
     setMoveThumb({ x: 0, y: 0 });
     onMove(0, 0);
-  };
-
-  const handleAimStart = (e: TouchEvent<HTMLDivElement>) => {
-    const t = e.changedTouches[0];
-    const rect = e.currentTarget.getBoundingClientRect();
-    aimOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    updateAim(t.clientX, t.clientY);
-  };
-
-  const handleAimTouch = (e: TouchEvent<HTMLDivElement>) => {
-    const t = e.changedTouches[0];
-    updateAim(t.clientX, t.clientY);
   };
 
   const updateAim = (cx: number, cy: number) => {
@@ -70,30 +82,70 @@ export function MobileControls({
     let dx = cx - origin.x;
     let dy = cy - origin.y;
     const dist = Math.hypot(dx, dy);
+
     if (dist > MAX_RADIUS) {
       dx = (dx / dist) * MAX_RADIUS;
       dy = (dy / dist) * MAX_RADIUS;
     }
+
     setAimThumb({ x: dx, y: dy });
-    if (dist > 6) {
+    if (dist > AIM_DEADZONE) {
       onAim(Math.atan2(dy, dx));
     }
   };
 
-  const handleAimEnd = () => {
+  const handleAimDown = (e: PointerEvent<HTMLDivElement>) => {
+    if (aimPointerIdRef.current !== null) return;
+    e.preventDefault();
+    aimPointerIdRef.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    aimOriginRef.current = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    updateAim(e.clientX, e.clientY);
+  };
+
+  const handleAimMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerId !== aimPointerIdRef.current) return;
+    e.preventDefault();
+    updateAim(e.clientX, e.clientY);
+  };
+
+  const handleAimUp = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.pointerId !== aimPointerIdRef.current) return;
+    aimPointerIdRef.current = null;
     aimOriginRef.current = null;
     setAimThumb({ x: 0, y: 0 });
     onAim(null);
   };
 
+  const handleActionDown = (e: PointerEvent<HTMLButtonElement>) => {
+    if (actionPointerIdRef.current !== null) return;
+    e.preventDefault();
+    actionPointerIdRef.current = e.pointerId;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setActionHeld(true);
+    onActionChange(true);
+  };
+
+  const handleActionUp = (e: PointerEvent<HTMLButtonElement>) => {
+    if (e.pointerId !== actionPointerIdRef.current) return;
+    actionPointerIdRef.current = null;
+    setActionHeld(false);
+    onActionChange(false);
+  };
+
   return (
-    <div className="mobile-controls">
+    <div className="mobile-controls" onContextMenu={preventBrowserUi}>
       <div
         className="joystick-pad"
-        onTouchStart={handleMoveStart}
-        onTouchMove={handleMoveTouch}
-        onTouchEnd={handleMoveEnd}
-        onTouchCancel={handleMoveEnd}
+        role="application"
+        aria-label="Move joystick"
+        onContextMenu={preventBrowserUi}
+        onTouchStart={preventBrowserUi}
+        onPointerDown={handleMoveDown}
+        onPointerMove={handleMoveMove}
+        onPointerUp={handleMoveUp}
+        onPointerCancel={handleMoveUp}
       >
         <div
           className="joystick-thumb"
@@ -105,10 +157,14 @@ export function MobileControls({
         {!isTatya && (
           <div
             className="joystick-pad aim-pad"
-            onTouchStart={handleAimStart}
-            onTouchMove={handleAimTouch}
-            onTouchEnd={handleAimEnd}
-            onTouchCancel={handleAimEnd}
+            role="application"
+            aria-label="Aim torch"
+            onContextMenu={preventBrowserUi}
+            onTouchStart={preventBrowserUi}
+            onPointerDown={handleAimDown}
+            onPointerMove={handleAimMove}
+            onPointerUp={handleAimUp}
+            onPointerCancel={handleAimUp}
           >
             <div
               className="joystick-thumb thumb-gold"
@@ -119,10 +175,12 @@ export function MobileControls({
 
         <button
           type="button"
-          className={`mobile-action-btn ${isTatya ? 'btn-tatya' : ''}`}
-          onTouchStart={() => onActionChange(true)}
-          onTouchEnd={() => onActionChange(false)}
-          onTouchCancel={() => onActionChange(false)}
+          className={`mobile-action-btn ${isTatya ? 'btn-tatya' : ''} ${actionHeld ? 'is-held' : ''}`}
+          onContextMenu={preventBrowserUi}
+          onTouchStart={preventBrowserUi}
+          onPointerDown={handleActionDown}
+          onPointerUp={handleActionUp}
+          onPointerCancel={handleActionUp}
         >
           {isTatya ? 'SWAP' : 'HOLD'}
         </button>
